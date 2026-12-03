@@ -14,10 +14,10 @@ See [RESEARCH.md](RESEARCH.md) for iOS 17.0.3 runtime headers, the candidate cla
 
 1. Uninstall/disable other Photos tweaks during the test, including the old Snail zoom tweak. Back up important media. Install the matching alpha.3 package, not alpha.1.
 2. Close Photos completely and reopen. Diagnostics are enabled by default. No preference changes required.
-3. Open a disposable photo, pinch to maximum zoom, then close the viewer. Tap delete on a disposable image and **cancel** the confirmation. Repeat from multi-selection and a disposable video if convenient.
-4. Open Recently Deleted, select a disposable image that is already there, open its permanent-delete confirmation and **cancel**. Never delete permanent media for diagnosis.
-5. Before force-closing Photos again, retrieve `Library/Caches/SnapVela/SnapVela-diagnostics.log` in the Photos app's data directory. Search for the exact filename using Filza or use the shell command below. If the file cannot be created, use the device console and filter for `[SnapVela]`.
-6. Share the diagnostic text in the development chat. Review it before publishing to a public issue.
+3. Open a disposable photo, pinch to maximum zoom, then tap delete and **cancel** the confirmation. Retrieve the log as described below and save a copy named `normal.log`.
+4. Close Photos completely and reopen to begin a new diagnostic session. Open Recently Deleted, select a disposable image already there, open its permanent-delete confirmation and **cancel**. Never delete permanent media for diagnosis. Save this log separately as `permanent.log`. If you cannot enter Recently Deleted without authentication, skip this step and report it.
+5. Before force-closing Photos after each session, retrieve `Library/Caches/SnapVela/SnapVela-diagnostics.log` in the Photos app's data directory. Search for the exact filename using Filza or use the shell command below. If the file cannot be created, use the device console and filter for `[SnapVela]`.
+6. Share `normal.log` and `permanent.log` in the development chat. Review them before publishing to a public issue. If desired, repeat in separate sessions for multi-selection, video and shared-album contexts. Separate logs matter because the logger deduplicates repeated events and resets on process start.
 
 Example from a device shell (SSH or local terminal with suitable permissions):
 
@@ -39,3 +39,11 @@ Set DiagnosticsEnabled=false in /var/mobile/Library/Preferences/com.allukardh.sn
     make clean package THEOS_PACKAGE_SCHEME=roothide
 
 Use https://github.com/roothide/theos for the dual build. Each release includes both independent .deb packages; see [RELEASING.md](../../RELEASING.md).
+
+### Offline comparison (developer machine)
+
+```sh
+python3 tools/analyze_diagnostics.py --normal normal.log --permanent permanent.log
+```
+
+The helper does not modify the phone, and synthetic test results are not device evidence.
