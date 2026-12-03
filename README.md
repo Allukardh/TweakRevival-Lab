@@ -1,27 +1,15 @@
 # TweakRevival-Lab
 
-Public clean-room lab for fixing and modernizing jailbreak tweaks.
+Public clean-room lab for fixing and modernizing iOS jailbreak tweaks. [START_HERE](START_HERE.md) records current project state and development rules.
 
 ## Projects
 
-**[SnapVela](tweaks/SnapVela/)** - original experiment to simplify photo deletion confirmation and increase photo zoom in Apple's Photos app.
+**[SnapVela](tweaks/SnapVela/)** — original tweak for recoverable photo deletion confirmation and extended zoom in Photos. Alpha.2 is a diagnostic-only build; alpha.1 is superseded for testing. No functional compatibility claim yet.
 
-**Status: experimental.** The original Snail tweak's zoom worked in the user's iOS 17.3.1 test but skip-delete did not. SnapVela is an independent rewrite of the *behavior*, not a source-code fork.
+## Release policy
 
-## Build/release policy
+Every tweak release requires independent Rootless and RootHide .deb files, architecture/version checks and CI. SnapVela uses namespaced `snapvela-v*` tags to avoid version collisions with future projects. Experimental releases are not stable releases. See [RELEASING.md](RELEASING.md).
 
-- Every version tag triggers [GitHub Actions](.github/workflows/build.yml) builds of **both Rootless and RootHide .deb**.
-- Release is blocked if either build fails. The pipeline publishes a **prerelease** only, not a verified stable release.
-- Normal pushes and PRs run build checks but don't create releases.
-- Source compilation does not prove that iOS 17.3.1 can safely skip a confirmation.
-- The tweak operates only in Photos and ships with deletion and zoom interventions disabled.
+## License
 
-## Development
-
-[SnapVela documentation](tweaks/SnapVela/README.md) · [Test matrix](tweaks/SnapVela/VALIDATION.md)
-
-Theos: https://theos.dev/docs/rootless · RootHide development: https://github.com/roothide/Developer
-
-## Licensing
-
-New source is licensed MIT. No third-party binaries or unlicensed original tweak code are included.
+MIT for original source. No third-party binary or unlicensed source included.

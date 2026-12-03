@@ -1,23 +1,13 @@
-# SnapVela — experimental alpha
+# SnapVela 0.1.0-alpha.2 — diagnostic-only
 
-**Experimental prototype. Not validated in Photos.app on iOS 17.3.1.**
+This **supersedes alpha.1 for testing**. Both Rootless and RootHide builds are provided. Neither build skips confirmation or changes zoom in this release.
 
-This prerelease contains *two distinct builds* of the same original tweak:
-- `SnapVela-rootless.deb` — **Rootless** package (`iphoneos-arm64`).
-- `SnapVela-roothide.deb` — **RootHide** package (`iphoneos-arm64e`).
+- Removed the text-based automatic delete handler from alpha.1; its safety and compatibility were not established.
+- Added local, size-limited diagnostics for modal presenters, alert action shapes, Photos runtime class/selector names, and zoom view hierarchy.
+- Diagnostics enabled by default; no changes to settings needed for the first test.
+- Logs contain technical metadata only (no photos, alert text, filenames, album names, or network upload).
+- Old alpha.1 preference flags cannot activate any deletion or zoom behavior.
 
-Both are compiled by the same public GitHub Actions run. A passed CI build verifies compilation and package structure only, **not** that deletion confirmations can safely be bypassed.
+[Device test and log retrieval](https://github.com/Allukardh/TweakRevival-Lab/tree/main/tweaks/SnapVela) · [Validation matrix](https://github.com/Allukardh/TweakRevival-Lab/blob/main/tweaks/SnapVela/VALIDATION.md)
 
-## Functionality
-
-- Experimental, conservative attempt to avoid a redundant photo/video deletion confirmation, by calling Photos' original callback instead of deleting media directly.
-- Optional extended zoom, restricted to exact allowlisted photo-viewer class names.
-- Both features are **OFF by default**; diagnostic logs and dry-run are available.
-
-## Safety
-
-**Do not immediately enable skip delete on a valuable photo library.** First use disposable photos with diagnostics/dry-run and confirm that photos land in the Recently Deleted album. Normal permanent-delete confirmation must always remain; the actual iOS 17 behavior is not yet verified.
-
-See [SnapVela README](https://github.com/Allukardh/TweakRevival-Lab/tree/main/tweaks/SnapVela) and [validation matrix](https://github.com/Allukardh/TweakRevival-Lab/blob/main/tweaks/SnapVela/VALIDATION.md).
-
-Do not install both architecture variants; use the package matching your jailbreak environment.
+This is a diagnostic prerelease, not an operational fix. iOS 17.3.1 device testing remains pending.

@@ -1,9 +1,9 @@
 Package: com.allukardh.snapvela
-Name: SnapVela (Experimental)
-Version: 0.1.0~alpha1
+Name: SnapVela (Diagnostic)
+Version: 0.1.0~alpha2
 Architecture: iphoneos-arm64
 Depends: mobilesubstrate
 Maintainer: TweakRevival-Lab contributors
 Author: TweakRevival-Lab contributors
 Section: Tweaks
-Description: Experimental Photos-only confirmation and zoom tweak, inactive by default.
+Description: Photos-only diagnostics for recoverable delete confirmation and photo zoom. Does not alter either behavior.

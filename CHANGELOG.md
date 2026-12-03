@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.2
+
+Observation-only rebuild. Remove unsafe alpha.1 handler invocation and zoom mutation; add bounded local runtime diagnostics, static contract tests, namespaced release tags and checksums. No device validation yet.
+
 ## 0.1.0-alpha.1
 
-Initial SnapVela source prototype; diagnostic and opt-in alert interception; opt-in allowlisted zoom; Rootless and RootHide build/release automation. **No device compatibility or safe deletion result has been verified.**
+Initial experimental source and dual-package release. CI passed; device behavior unverified.

@@ -1,43 +1,37 @@
-# SnapVela (experimental)
+# SnapVela — alpha.2 (diagnostic-only)
 
-Clean-room Theos tweak that injects **only into Apple's Photos app**.
+SnapVela is an original Photos-only tweak for Rootless and RootHide. The goal remains rapid **recoverable** deletion and extended photo zoom, independently configurable.
 
-It explores two independent functions:
-1. Suppress only recognized, ordinary deletion confirmation prompts while calling Photos' original action handler (not permanent-delete methods).
-2. Extend zoom for explicitly allowlisted UIScrollView class names.
+## Important change from alpha.1
 
-**Both interventions ship disabled. The iOS 17.3.1 behavior is not confirmed.**
+Alpha.1 could invoke an original UIAlertAction handler based on localized button text. A text blacklist cannot prove that a deletion is recoverable, and calling the handler without presenting the controller can break lifecycle assumptions. **Alpha.2 removes all behavior-changing code.** Even if an old preference enables SkipConfirmation, no automatic action is possible. Zoom is also observation-only. This is intentional until we identify the actual iOS 17.3.1 code path.
 
-## Configuration
+## Test on iOS 17.3.1 (RootHide)
 
-Preference file: /var/mobile/Library/Preferences/com.allukardh.snapvela.plist
+1. Uninstall/disable other Photos tweaks during the test, including the old Snail zoom tweak. Back up important media. Install the matching alpha.2 package, not alpha.1.
+2. Close Photos completely and reopen. Diagnostics are enabled by default. No preference changes required.
+3. Open a disposable photo, pinch to maximum zoom, then close the viewer. Tap delete on a disposable image and **cancel** the confirmation. Repeat from multi-selection and a disposable video if convenient.
+4. Open Recently Deleted, select a disposable image that is already there, open its permanent-delete confirmation and **cancel**. Never delete permanent media for diagnosis.
+5. Before force-closing Photos again, retrieve `Library/Caches/SnapVela/SnapVela-diagnostics.log` in the Photos app's data directory. Search for the exact filename using Filza or use the shell command below. If the file cannot be created, use the device console and filter for `[SnapVela]`.
+6. Share the diagnostic text in the development chat. Review it before publishing to a public issue.
 
-Copy settings.example.plist there. Supported keys:
-- SkipConfirmation=false (default). Enables bypass attempt.
-- DryRun=true (default). Keep dialog visible even when identified.
-- DiagnosticAlerts=false. Log alert count and whether recognized.
-- ExtendedZoom=false. Enable bounded zoom only in exact class allowlist.
-- DiagnosticZoom=false. Log distinct zoom classes, not media contents.
-- ZoomClassNames=[] (default). Populate from diagnostic on device.
-- ZoomMaxScale=24. Bounded 2–40, not literally infinite.
+Example from a device shell (SSH or local terminal with suitable permissions):
+
+```sh
+find /var/mobile/Containers/Data/Application /var/mobile/Library/Caches -name SnapVela-diagnostics.log -type f 2>/dev/null
+```
+
+Then use Filza to copy the returned file or `cat` the quoted path. The log resets when the Photos process starts; collect it **before** restarting Photos. Photos may use a different data path on some configurations, so the console is the fallback. No raw alert titles/messages, photos, filenames, album names or raw stack addresses are recorded. Metadata includes class names, method selectors, numeric action styles and zoom values. Logs stay local; there is no network code.
+
+The app may use a presentation path not intercepted here, or omit symbols. No event is not proof that a feature is absent. See [VALIDATION.md](VALIDATION.md).
+
+## Disable/rollback
+
+Set DiagnosticsEnabled=false in /var/mobile/Library/Preferences/com.allukardh.snapvela.plist and restart Photos if that preference is accessible to the process; otherwise disable injection/uninstall in the package manager. Remove the cached diagnostic file if desired. No album contents are modified by the tweak.
 
 ## Build
-
-Install Theos + SDK. RootHide builds require https://github.com/roothide/theos.
 
     make clean package THEOS_PACKAGE_SCHEME=rootless
     make clean package THEOS_PACKAGE_SCHEME=roothide
 
-The GitHub Actions matrix builds both and creates an *experimental prerelease* from a v* tag only if both builds pass.
-
-## Validation
-
-Keep photos backed up. Start with default settings. Use disposable images only. Turn on DiagnosticAlerts, then enable SkipConfirmation with DryRun still true. If a normal deletion alert is identified, test one disposable image with DryRun=false and verify in Recently Deleted. Test permanent deletion from Recently Deleted and removal from shared albums: **neither may ever be auto-confirmed**. If there is any unexpected behavior, uninstall immediately. See [VALIDATION.md](VALIDATION.md).
-
-For zoom, DiagnosticZoom can reveal full-screen photo scroll view class names; set ZoomClassNames explicitly to the tested class before ExtendedZoom=true. Current implementation might not match private Photos views and is not verified.
-
-## Limitations and rollback
-
-The underlying Photos alert may differ on iOS 17; UIKit handlers may expect a presented alert's lifecycle. No functionality is guaranteed. Disable SkipConfirmation and ExtendedZoom, restart Photos, or uninstall using your package manager. In RootHide you can additionally turn off tweak injection into Photos.
-
-This does not include or redistribute Snail's original tweak binary or original source.
+Use https://github.com/roothide/theos for the dual build. Each release includes both independent .deb packages; see [RELEASING.md](../../RELEASING.md).
