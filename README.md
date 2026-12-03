@@ -4,7 +4,7 @@ Public clean-room lab for fixing and modernizing iOS jailbreak tweaks. [START_HE
 
 ## Projects
 
-**[SnapVela](tweaks/SnapVela/)** — original tweak for recoverable photo deletion confirmation and extended zoom in Photos. Alpha.2 is a diagnostic-only build; alpha.1 is superseded for testing. No functional compatibility claim yet.
+**[SnapVela](tweaks/SnapVela/)** — original tweak for recoverable photo deletion confirmation and extended zoom in Photos. Alpha.3 is the targeted diagnostic-only build; alpha.1 is superseded for testing. No functional compatibility claim yet.
 
 ## Release policy
 

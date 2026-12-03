@@ -59,7 +59,7 @@ jobs:
     permissions:
       contents: write
     if: >-
-      github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/snapvela-v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release(snapvela): alpha.2 diagnostic'))
+      github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/snapvela-v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release(snapvela): alpha.3 targeted diagnostic'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -87,7 +87,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             release_tag="$GITHUB_REF_NAME"
           else
-            release_tag="snapvela-v0.1.0-alpha.2"
+            release_tag="snapvela-v0.1.0-alpha.3"
           fi
           version=$(dpkg-deb -f dist/SnapVela-rootless.deb Version)
           test "$version" = "$(dpkg-deb -f dist/SnapVela-roothide.deb Version)"

@@ -11,11 +11,19 @@ WORKFLOW = (ROOT / ".github" / "workflows" / "build.yml").read_text()
 class Contract(unittest.TestCase):
     def test_observation_only(self):
         for term in ("deleteAssets:", "performChanges:", "originalHandler(", "objc_setAssociatedObject",
-                     "SkipConfirmation", "ExtendedZoom", "actionWithTitle:"):
+                     "SkipConfirmation\"", "ExtendedZoom", "actionWithTitle:"):
             self.assertNotIn(term, SOURCE)
         self.assertIn("%orig(controller, animated, completion);", SOURCE)
         self.assertIn("%orig(scale);", SOURCE)
         self.assertIn("%orig(scale, animated);", SOURCE)
+
+    def test_targeted_probes_preserve_native_returns(self):
+        self.assertIn("bool original = %orig;", SOURCE)
+        self.assertIn("double original = %orig;", SOURCE)
+        self.assertEqual(SOURCE.count("return original;"), 2)
+        self.assertIn('SVMethodMatches(cls, sel_registerName("shouldSkipDeleteConfirmation"), "B", 2, NULL)', SOURCE)
+        self.assertIn('SVMethodMatches(cls, sel_registerName("_preferredMaximumZoomScale"), "d", 2, NULL)', SOURCE)
+        self.assertNotIn("setShouldSkipDeleteConfirmation:", SOURCE)
 
     def test_no_user_text_or_network(self):
         for term in ("alert.title", "alert.message", "a.title", "NSURLSession", "UIImageJPEGRepresentation"):

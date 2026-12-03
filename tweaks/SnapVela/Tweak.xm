@@ -1,11 +1,14 @@
 #import <UIKit/UIKit.h>
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
+#import <string.h>
+#import <math.h>
 #import <stdlib.h>
 #import <dispatch/dispatch.h>
 
-// alpha.2: observation only. No automatic confirmation, no changed zoom,
-// no invocation of private Photos methods, no capture of action callbacks.
+// alpha.3: observation only. No automatic confirmation, no changed zoom,
+// no invocation of destructive methods, no capture of action callbacks.
 static BOOL SVEnabled = YES;
 static NSString *SVLogPath;
 static NSMutableSet<NSString *> *SVSeen;
@@ -45,6 +48,11 @@ static BOOL SVPhotoPrefix(NSString *name) {
            [name hasPrefix:@"PH"] || [name hasPrefix:@"PL"];
 }
 
+static BOOL SVKnownTarget(NSString *name) {
+    return [name isEqualToString:@"PXPhotoKitDeletePhotosActionController"] ||
+           [name isEqualToString:@"PUUserTransformView"];
+}
+
 static BOOL SVRelevant(NSString *name) {
     NSString *s = name.lowercaseString;
     return [s containsString:@"delet"] || [s containsString:@"trash"] ||
@@ -61,10 +69,14 @@ static void SVSurvey(NSString *phase) {
     NSMutableArray<NSString *> *names = [NSMutableArray array];
     for (unsigned int i = 0; i < count; i++) {
         NSString *name = NSStringFromClass(classes[i]);
-        if (SVPhotoPrefix(name) && SVRelevant(name)) [names addObject:name];
+        if (SVPhotoPrefix(name) && (SVKnownTarget(name) || SVRelevant(name))) [names addObject:name];
     }
     free(classes);
-    [names sortUsingSelector:@selector(compare:)];
+    [names sortUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+        if (SVKnownTarget(a) != SVKnownTarget(b))
+            return SVKnownTarget(a) ? NSOrderedAscending : NSOrderedDescending;
+        return [a compare:b];
+    }];
     NSUInteger written = 0;
     for (NSString *name in names) {
         if (written >= 64) break;
@@ -100,7 +112,7 @@ static NSString *SVPhotoStack(void) {
     // file paths, object descriptions, and unrecognized stack symbols.
     NSRegularExpression *re = [NSRegularExpression
         regularExpressionWithPattern:@"[+-]\\[([A-Za-z0-9_.$]+) ([A-Za-z0-9_:]+)\\]"
-        options:0 error:nil];
+        options:0 error:NULL];
     NSMutableArray<NSString *> *out = [NSMutableArray array];
     for (NSString *frame in [NSThread callStackSymbols]) {
         NSTextCheckingResult *m = [re firstMatchInString:frame options:0 range:NSMakeRange(0, frame.length)];
@@ -123,8 +135,104 @@ static NSString *SVActionShape(UIAlertController *alert) {
     return [out componentsJoinedByString:@","];
 }
 
+// Validate ABI before installing a private probe. No fallback to a
+// guessed signature. Class discovery is repeated when Photos loads lazily.
+static BOOL SVMethodMatches(Class cls, SEL selector, const char *ret,
+                            unsigned int nargs, const char *arg2) {
+    if (!cls) return NO;
+    Method method = class_getInstanceMethod(cls, selector);
+    if (!method || method_getNumberOfArguments(method) != nargs) return NO;
+    char *type = method_copyReturnType(method);
+    BOOL ok = type && strcmp(type, ret) == 0;
+    free(type);
+    if (ok && arg2) {
+        char *arg = method_copyArgumentType(method, 2);
+        ok = arg && strcmp(arg, arg2) == 0;
+        free(arg);
+    }
+    return ok;
+}
+static void SVTryPrivateProbes(void);
+
+static NSString *SVDeleteContext(id obj) {
+    Class cls = object_getClass(obj);
+    SEL action = sel_registerName("action");
+    SEL delegate = sel_registerName("delegate");
+    NSString *actionString = @"unknown";
+    NSString *delegateString = @"unknown";
+    // These two known scalar/object getters are read-only. Check their ABI
+    // each time; never access assets, invoke callbacks or alter the action.
+    if (SVMethodMatches(cls, action, "q", 2, NULL)) {
+        long long value = ((long long (*)(id, SEL))objc_msgSend)(obj, action);
+        actionString = [NSString stringWithFormat:@"%lld", value];
+    }
+    if (SVMethodMatches(cls, delegate, "@", 2, NULL)) {
+        id value = ((id (*)(id, SEL))objc_msgSend)(obj, delegate);
+        delegateString = SVClass(value);
+    }
+    return [NSString stringWithFormat:@"action=%@ delegate=%@", actionString, delegateString];
+}
+
+%group SVDeleteProbe
+%hook PXPhotoKitDeletePhotosActionController
+- (bool)shouldSkipDeleteConfirmation {
+    bool original = %orig;
+    if (SVEnabled && [NSThread isMainThread]) {
+        NSString *line = [NSString stringWithFormat:@"target delete getter original=%d %@ stack=%@",
+                          original, SVDeleteContext(self), SVPhotoStack()];
+        SVLog(line, line);
+    }
+    return original;
+}
+%end
+%end
+
+%group SVZoomProbe
+%hook PUUserTransformView
+- (double)_preferredMaximumZoomScale {
+    double original = %orig;
+    if (SVEnabled && [NSThread isMainThread] && isfinite(original)) {
+        NSString *line = [NSString stringWithFormat:@"target zoom getter class=%@ nativeMax=%.3f stack=%@",
+                          SVClass(self), original, SVPhotoStack()];
+        SVLog(line, line);
+    }
+    return original;
+}
+%end
+%end
+
+static void SVTryPrivateProbes(void) {
+    if (!SVEnabled || ![NSThread isMainThread]) return;
+    static BOOL deleteInstalled, zoomInstalled;
+    if (!deleteInstalled) {
+        Class cls = NSClassFromString(@"PXPhotoKitDeletePhotosActionController");
+        if (cls) {
+            if (SVMethodMatches(cls, sel_registerName("shouldSkipDeleteConfirmation"), "B", 2, NULL)) {
+                deleteInstalled = YES;
+                %init(SVDeleteProbe, PXPhotoKitDeletePhotosActionController=cls);
+                SVLog(@"delete probe installed", @"target delete probe installed (original return preserved)");
+            } else {
+                SVLog(@"delete probe ABI mismatch", @"target delete probe not installed: ABI mismatch");
+            }
+        }
+    }
+    if (!zoomInstalled) {
+        Class cls = NSClassFromString(@"PUUserTransformView");
+        if (cls) {
+            if (SVMethodMatches(cls, sel_registerName("_preferredMaximumZoomScale"), "d", 2, NULL)) {
+                zoomInstalled = YES;
+                %init(SVZoomProbe, PUUserTransformView=cls);
+                SVLog(@"zoom probe installed", @"target zoom probe installed (original return preserved)");
+            } else {
+                SVLog(@"zoom probe ABI mismatch", @"target zoom probe not installed: ABI mismatch");
+            }
+        }
+    }
+}
+
 static void SVObserveModal(UIViewController *presenter, UIViewController *modal) {
     if (!SVEnabled || ![NSThread isMainThread] || !modal) return;
+    SVTryPrivateProbes();
     NSString *p = SVClass(presenter), *m = SVClass(modal);
     NSString *shape = @"not-UIAlertController";
     if ([modal isKindOfClass:UIAlertController.class]) {
@@ -143,6 +251,7 @@ static void SVObserveModal(UIViewController *presenter, UIViewController *modal)
 
 static void SVObserveZoom(UIScrollView *scroll, CGFloat scale, NSString *source) {
     if (!SVEnabled || ![NSThread isMainThread] || !(scale > 1.1)) return;
+    SVTryPrivateProbes();
     NSString *cls = SVClass(scroll), *delegate = SVClass(scroll.delegate);
     NSMutableArray<NSString *> *parents = [NSMutableArray array];
     UIView *view = scroll.superview;
@@ -203,7 +312,7 @@ static void SVObserveZoom(UIScrollView *scroll, CGFloat scale, NSString *source)
             if (cache.length) {
                 NSFileManager *fm = [NSFileManager defaultManager];
                 NSString *folder = [cache stringByAppendingPathComponent:@"SnapVela"];
-                if ([fm createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:nil]) {
+                if ([fm createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:NULL]) {
                     NSString *path = [folder stringByAppendingPathComponent:@"SnapVela-diagnostics.log"];
                     // One bounded session file; a new Photos process resets it.
                     if ([fm createFileAtPath:path contents:[NSData data] attributes:nil]) SVLogPath = path;
@@ -211,9 +320,10 @@ static void SVObserveZoom(UIScrollView *scroll, CGFloat scale, NSString *source)
             }
         } @catch (NSException *exception) {}
         %init;
-        SVLog(@"startup", [NSString stringWithFormat:@"SnapVela alpha.2 observation-only iOS=%@",
+        SVTryPrivateProbes();
+        SVLog(@"startup", [NSString stringWithFormat:@"SnapVela alpha.3 observation-only iOS=%@",
                            UIDevice.currentDevice.systemVersion]);
         NSLog(@"[SnapVela] diagnostics file: %@", SVLogPath ?: @"unavailable (console only)");
-        dispatch_async(dispatch_get_main_queue(), ^{ SVSurvey(@"startup"); });
+        dispatch_async(dispatch_get_main_queue(), ^{ SVTryPrivateProbes(); SVSurvey(@"startup"); });
     }
 }

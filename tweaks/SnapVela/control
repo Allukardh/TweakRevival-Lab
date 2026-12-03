@@ -1,6 +1,6 @@
 Package: com.allukardh.snapvela
 Name: SnapVela (Diagnostic)
-Version: 0.1.0~alpha2
+Version: 0.1.0~alpha3
 Architecture: iphoneos-arm64
 Depends: mobilesubstrate
 Maintainer: TweakRevival-Lab contributors
