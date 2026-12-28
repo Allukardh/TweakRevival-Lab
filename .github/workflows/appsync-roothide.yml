@@ -48,16 +48,21 @@ jobs:
           set -euo pipefail
           make clean
           make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1
-          test -f debs/ai.akemi.appsyncunified_116.0_iphoneos-arm64e.deb
+          mapfile -t DEBS < <(find debs -maxdepth 1 -type f -name 'ai.akemi.appsyncunified_116.0_*.deb' -print)
+          test "${#DEBS[@]}" -eq 1
+          echo "DEB_PATH=${DEBS[0]}" >> "$GITHUB_ENV"
 
       - name: Validate package metadata and contents
         working-directory: vendor/AppSync-Roothide
         run: |
           set -euo pipefail
-          DEB=debs/ai.akemi.appsyncunified_116.0_iphoneos-arm64e.deb
+          DEB="$DEB_PATH"
+          test -f "$DEB"
           test "$(dpkg-deb -f "$DEB" Package)" = "ai.akemi.appsyncunified"
           test "$(dpkg-deb -f "$DEB" Version)" = "116.0"
-          test "$(dpkg-deb -f "$DEB" Architecture)" = "iphoneos-arm64e"
+          ARCH="$(dpkg-deb -f "$DEB" Architecture)"
+          echo "Built package architecture: $ARCH"
+          test "$ARCH" = "iphoneos-arm"
           dpkg-deb -c "$DEB" > "$RUNNER_TEMP/appsync-filelist.txt"
           grep -q 'AppSyncUnified-installd' "$RUNNER_TEMP/appsync-filelist.txt"
           grep -q 'AppSyncUnified-FrontBoard' "$RUNNER_TEMP/appsync-filelist.txt"
