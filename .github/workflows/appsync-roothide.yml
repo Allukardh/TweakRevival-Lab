@@ -30,8 +30,11 @@ jobs:
       - name: Install packaging dependencies
         run: |
           set -euo pipefail
-          brew install make dpkg ldid fakeroot
+          brew install make dpkg ldid
           echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          DPKG_DEB="$(command -v dpkg-deb)"
+          "$DPKG_DEB" --help | grep -q -- '--root-owner-group'
+          echo "dpkg-deb root-owner-group support: verified"
 
       - name: Install RootHide Theos
         run: |
@@ -46,8 +49,25 @@ jobs:
         working-directory: vendor/AppSync-Roothide
         run: |
           set -euo pipefail
+
+          # Theos normally wraps dpkg-deb with fakeroot. On Apple Silicon
+          # the Homebrew fakeroot dylib is arm64-only, while this build can
+          # launch an arm64e process. dpkg-deb can set package ownership
+          # deterministically without fakeroot via --root-owner-group.
+          cat > "$RUNNER_TEMP/theos-dpkg-root-wrapper.sh" <<'WRAPPER'
+          #!/bin/bash
+          set -euo pipefail
+          if [[ "${1:-}" == "-r" ]]; then
+            shift
+          fi
+          DPKG_DEB="${1:?missing dpkg-deb executable}"
+          shift
+          exec "$DPKG_DEB" --root-owner-group "$@"
+          WRAPPER
+          chmod 755 "$RUNNER_TEMP/theos-dpkg-root-wrapper.sh"
+
           make clean
-          make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1
+          make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1 FAKEROOT="$RUNNER_TEMP/theos-dpkg-root-wrapper.sh"
           DEB_COUNT="$(find debs -maxdepth 1 -type f -name 'ai.akemi.appsyncunified_116.0_*.deb' | wc -l | tr -d ' ')"
           test "$DEB_COUNT" = "1"
           DEB_PATH="$(find debs -maxdepth 1 -type f -name 'ai.akemi.appsyncunified_116.0_*.deb' -print)"
