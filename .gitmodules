@@ -1,0 +1,3 @@
+[submodule "vendor/AppSync-Roothide"]
+	path = vendor/AppSync-Roothide
+	url = https://github.com/ElliotCHEN37/AppSync-Roothide.git

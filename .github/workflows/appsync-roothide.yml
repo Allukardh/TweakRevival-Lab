@@ -1,0 +1,62 @@
+name: AppSync Unified RootHide build
+
+on:
+  push:
+    branches: [appsync-roothide]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-roothide:
+    runs-on: macos-15-intel
+    steps:
+      - name: Checkout lab and pinned upstream source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install packaging dependencies
+        run: |
+          brew install make dpkg ldid fakeroot
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+
+      - name: Install RootHide Theos
+        run: |
+          set -euo pipefail
+          export THEOS="$RUNNER_TEMP/theos"
+          git clone --recursive --depth=1 https://github.com/roothide/theos.git "$THEOS"
+          rm -rf "$THEOS/sdks"
+          git clone --depth=1 https://github.com/theos/sdks.git "$THEOS/sdks"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+
+      - name: Build official RootHide fork
+        working-directory: vendor/AppSync-Roothide
+        run: |
+          set -euo pipefail
+          make clean
+          make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1
+          test -f debs/ai.akemi.appsyncunified_116.0_iphoneos-arm64e.deb
+
+      - name: Validate package metadata and contents
+        working-directory: vendor/AppSync-Roothide
+        run: |
+          set -euo pipefail
+          DEB=debs/ai.akemi.appsyncunified_116.0_iphoneos-arm64e.deb
+          test "$(dpkg-deb -f "$DEB" Package)" = "ai.akemi.appsyncunified"
+          test "$(dpkg-deb -f "$DEB" Version)" = "116.0"
+          test "$(dpkg-deb -f "$DEB" Architecture)" = "iphoneos-arm64e"
+          dpkg-deb -c "$DEB" > "$RUNNER_TEMP/appsync-filelist.txt"
+          grep -q 'AppSyncUnified-installd' "$RUNNER_TEMP/appsync-filelist.txt"
+          grep -q 'AppSyncUnified-FrontBoard' "$RUNNER_TEMP/appsync-filelist.txt"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp "$DEB" "$GITHUB_WORKSPACE/out/"
+
+      - name: Upload RootHide DEB
+        uses: actions/upload-artifact@v4
+        with:
+          name: AppSync-Unified-RootHide-iOS17
+          path: out/*.deb
+          if-no-files-found: error
+          retention-days: 14
