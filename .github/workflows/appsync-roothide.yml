@@ -50,24 +50,65 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Theos normally wraps dpkg-deb with fakeroot. On Apple Silicon
-          # the Homebrew fakeroot dylib is arm64-only, while this build can
-          # launch an arm64e process. dpkg-deb can set package ownership
-          # deterministically without fakeroot via --root-owner-group.
+          # Emulate the small FAKEROOT command-line contract used by Theos:
+          #   -c                 clear fakeroot persistence (nothing to clear)
+          #   -r <command ...>   execute the packaging command
+          # The Apple Silicon hosted runner does not need fakeroot here:
+          # dpkg-deb --root-owner-group records package files as root:root.
+          # Use dpkg-deb directly rather than Theos' default dm.pl, which
+          # does not support dpkg-deb's --root-owner-group option.
           cat > "$RUNNER_TEMP/theos-dpkg-root-wrapper.sh" <<'WRAPPER'
           #!/bin/bash
           set -euo pipefail
-          if [[ "${1:-}" == "-r" ]]; then
-            shift
+
+          PERSISTENCE=""
+          CLEAR_PERSISTENCE=0
+          REQUIRED=0
+
+          while getopts ":p:rc" flag; do
+            case "$flag" in
+              p) PERSISTENCE="$OPTARG" ;;
+              r) REQUIRED=1 ;;
+              c) CLEAR_PERSISTENCE=1 ;;
+              :)
+                echo "FAKEROOT option -$OPTARG requires an argument" >&2
+                exit 2
+                ;;
+              ?)
+                echo "Unsupported FAKEROOT option: -$OPTARG" >&2
+                exit 2
+                ;;
+            esac
+          done
+          shift $((OPTIND - 1))
+
+          if [[ "$CLEAR_PERSISTENCE" -eq 1 ]]; then
+            if [[ -n "$PERSISTENCE" ]]; then
+              rm -f "$PERSISTENCE"
+            fi
+            exit 0
           fi
-          DPKG_DEB="${1:?missing dpkg-deb executable}"
+
+          if [[ "$REQUIRED" -ne 1 || "$#" -lt 1 ]]; then
+            echo "Expected Theos FAKEROOT -r <command ...>" >&2
+            exit 2
+          fi
+
+          DPKG_DEB="$1"
           shift
+          if [[ "${DPKG_DEB##*/}" != "dpkg-deb" ]]; then
+            echo "Expected dpkg-deb, got: $DPKG_DEB" >&2
+            exit 2
+          fi
+
           exec "$DPKG_DEB" --root-owner-group "$@"
           WRAPPER
           chmod 755 "$RUNNER_TEMP/theos-dpkg-root-wrapper.sh"
 
           make clean
-          make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1 FAKEROOT="$RUNNER_TEMP/theos-dpkg-root-wrapper.sh"
+          make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1 \
+            _THEOS_PLATFORM_DPKG_DEB=dpkg-deb \
+            FAKEROOT="$RUNNER_TEMP/theos-dpkg-root-wrapper.sh"
           DEB_COUNT="$(find debs -maxdepth 1 -type f -name 'ai.akemi.appsyncunified_116.0_*.deb' | wc -l | tr -d ' ')"
           test "$DEB_COUNT" = "1"
           DEB_PATH="$(find debs -maxdepth 1 -type f -name 'ai.akemi.appsyncunified_116.0_*.deb' -print)"
