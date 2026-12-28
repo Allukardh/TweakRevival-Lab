@@ -10,8 +10,18 @@ permissions:
 
 jobs:
   build-roothide:
-    runs-on: macos-15-intel
+    # macos-15 is the standard Apple Silicon (arm64) runner.
+    # Avoid macos-15-intel: its legacy /usr/local Homebrew prefix caused
+    # an OpenSSL 1.1/3 symlink collision before compilation could start.
+    runs-on: macos-15
     steps:
+      - name: Verify runner architecture
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "arm64"
+          echo "Runner architecture: $(uname -m)"
+          echo "Homebrew prefix: $(brew --prefix)"
+
       - name: Checkout lab and pinned upstream source
         uses: actions/checkout@v4
         with:
@@ -19,6 +29,7 @@ jobs:
 
       - name: Install packaging dependencies
         run: |
+          set -euo pipefail
           brew install make dpkg ldid fakeroot
           echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
 
