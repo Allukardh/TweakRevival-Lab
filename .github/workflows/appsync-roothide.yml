@@ -26,29 +26,22 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Restore Homebrew build dependencies
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            /usr/local/Cellar
-            /Users/runner/Library/Caches/Homebrew
-          key: macos-26-intel-homebrew-appsync-v1
       - name: Install packaging dependencies
         run: |
           set -euo pipefail
           brew install make dpkg ldid
-          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
-          DPKG_DEB="$(command -v dpkg-deb)"
-          "$DPKG_DEB" --help | grep -q -- '--root-owner-group'
-          echo "dpkg-deb root-owner-group support: verified"
-      - name: Save Homebrew build dependencies
-        if: always()
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            /usr/local/Cellar
-            /Users/runner/Library/Caches/Homebrew
-          key: macos-26-intel-homebrew-appsync-v1
+
+          # Use Homebrew keg paths directly: packages can be installed but unlinked.
+          MAKE_PREFIX="$(brew --prefix make)"
+          DPKG_PREFIX="$(brew --prefix dpkg)"
+          LDID_PREFIX="$(brew --prefix ldid)"
+          echo "$MAKE_PREFIX/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "$DPKG_PREFIX/bin" >> "$GITHUB_PATH"
+          echo "$LDID_PREFIX/bin" >> "$GITHUB_PATH"
+          "$DPKG_PREFIX/bin/dpkg-deb" --help | grep -q -- '--root-owner-group'
+          echo "Using dpkg-deb: $DPKG_PREFIX/bin/dpkg-deb"
+          echo "Using ldid: $LDID_PREFIX/bin/ldid"
+          echo "Packaging dependencies verified"
 
       - name: Install RootHide Theos
         run: |
@@ -122,7 +115,7 @@ jobs:
           make clean
           make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1 \
             THEOS_PLATFORM_DEB_COMPRESSION_TYPE=xz \
-            _THEOS_PLATFORM_DPKG_DEB=dpkg-deb \
+            _THEOS_PLATFORM_DPKG_DEB="$(brew --prefix dpkg)/bin/dpkg-deb" \
             FAKEROOT="$RUNNER_TEMP/theos-dpkg-root-wrapper.sh"
           DEB_COUNT="$(find debs -maxdepth 1 -type f -name 'ai.akemi.appsyncunified_116.0_*.deb' | wc -l | tr -d ' ')"
           test "$DEB_COUNT" = "1"
