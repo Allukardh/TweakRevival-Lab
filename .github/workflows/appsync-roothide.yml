@@ -112,6 +112,14 @@ jobs:
           WRAPPER
           chmod 755 "$RUNNER_TEMP/theos-dpkg-root-wrapper.sh"
 
+          # Normalize the legacy Debian version relation that triggers Sileo's yellow warning.
+          # Keep the upstream submodule pinned; patch only the checked-out build workspace.
+          grep -Fq 'ellekit (< 1.1)' control
+          sed -i '' 's/ellekit (< 1\.1)/ellekit (<< 1.1)/' control
+          grep -Fq 'ellekit (<< 1.1)' control
+          ! grep -Fq 'ellekit (< 1.1)' control
+          echo "Corrected ElleKit conflict relation: ellekit (<< 1.1)"
+
           make clean
           make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1 \
             THEOS_PLATFORM_DEB_COMPRESSION_TYPE=xz \
