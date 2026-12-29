@@ -10,15 +10,14 @@ permissions:
 
 jobs:
   build-roothide:
-    # macos-15 is the standard Apple Silicon (arm64) runner.
-    # Avoid macos-15-intel: its legacy /usr/local Homebrew prefix caused
-    # an OpenSSL 1.1/3 symlink collision before compilation could start.
-    runs-on: macos-15
+    # Try the Intel macOS 26 pool to bypass the constrained Apple Silicon pool.
+    # Theos can cross-compile arm64 and arm64e from an x86_64 build host.
+    runs-on: macos-26-intel
     steps:
       - name: Verify runner architecture
         run: |
           set -euo pipefail
-          test "$(uname -m)" = "arm64"
+          test "$(uname -m)" = "x86_64"
           echo "Runner architecture: $(uname -m)"
           echo "Homebrew prefix: $(brew --prefix)"
 
@@ -30,6 +29,9 @@ jobs:
       - name: Install packaging dependencies
         run: |
           set -euo pipefail
+          # Clear a stale legacy OpenSSL link on Intel Homebrew before installing
+          # dependencies; this was the blocker on the previous Intel attempt.
+          brew unlink openssl@1.1 || true
           brew install make dpkg ldid
           echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
           DPKG_DEB="$(command -v dpkg-deb)"
@@ -53,7 +55,7 @@ jobs:
           # Emulate the small FAKEROOT command-line contract used by Theos:
           #   -c                 clear fakeroot persistence (nothing to clear)
           #   -r <command ...>   execute the packaging command
-          # The Apple Silicon hosted runner does not need fakeroot here:
+          # The hosted runner does not need fakeroot here:
           # dpkg-deb --root-owner-group records package files as root:root.
           # Use dpkg-deb directly rather than Theos' default dm.pl, which
           # does not support dpkg-deb's --root-owner-group option.
