@@ -121,7 +121,6 @@ jobs:
 
           make clean
           make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1 \
-            THEOS_PACKAGE_ARCH=iphoneos-arm \
             THEOS_PLATFORM_DEB_COMPRESSION_TYPE=xz \
             _THEOS_PLATFORM_DPKG_DEB=dpkg-deb \
             FAKEROOT="$RUNNER_TEMP/theos-dpkg-root-wrapper.sh"
@@ -140,7 +139,7 @@ jobs:
           test "$(dpkg-deb -f "$DEB" Version)" = "116.0"
           ARCH="$(dpkg-deb -f "$DEB" Architecture)"
           echo "Built package architecture: $ARCH"
-          test "$ARCH" = "iphoneos-arm"
+          test "$ARCH" = "iphoneos-arm64e"
           dpkg-deb -c "$DEB" > "$RUNNER_TEMP/appsync-filelist.txt"
           grep -q 'AppSyncUnified-installd' "$RUNNER_TEMP/appsync-filelist.txt"
           grep -q 'AppSyncUnified-FrontBoard' "$RUNNER_TEMP/appsync-filelist.txt"
