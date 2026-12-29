@@ -26,6 +26,13 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Restore Homebrew build dependencies
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /usr/local/Cellar
+            /Users/runner/Library/Caches/Homebrew
+          key: macos-26-intel-homebrew-appsync-v1
       - name: Install packaging dependencies
         run: |
           set -euo pipefail
@@ -34,6 +41,14 @@ jobs:
           DPKG_DEB="$(command -v dpkg-deb)"
           "$DPKG_DEB" --help | grep -q -- '--root-owner-group'
           echo "dpkg-deb root-owner-group support: verified"
+      - name: Save Homebrew build dependencies
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            /usr/local/Cellar
+            /Users/runner/Library/Caches/Homebrew
+          key: macos-26-intel-homebrew-appsync-v1
 
       - name: Install RootHide Theos
         run: |
@@ -106,6 +121,7 @@ jobs:
 
           make clean
           make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1 \
+            THEOS_PACKAGE_ARCH=iphoneos-arm \
             THEOS_PLATFORM_DEB_COMPRESSION_TYPE=xz \
             _THEOS_PLATFORM_DPKG_DEB=dpkg-deb \
             FAKEROOT="$RUNNER_TEMP/theos-dpkg-root-wrapper.sh"
