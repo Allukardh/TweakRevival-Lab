@@ -29,9 +29,6 @@ jobs:
       - name: Install packaging dependencies
         run: |
           set -euo pipefail
-          # Clear a stale legacy OpenSSL link on Intel Homebrew before installing
-          # dependencies; this was the blocker on the previous Intel attempt.
-          brew unlink openssl@1.1 || true
           brew install make dpkg ldid
           echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
           DPKG_DEB="$(command -v dpkg-deb)"
@@ -109,6 +106,7 @@ jobs:
 
           make clean
           make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1 \
+            THEOS_PLATFORM_DEB_COMPRESSION_TYPE=xz \
             _THEOS_PLATFORM_DPKG_DEB=dpkg-deb \
             FAKEROOT="$RUNNER_TEMP/theos-dpkg-root-wrapper.sh"
           DEB_COUNT="$(find debs -maxdepth 1 -type f -name 'ai.akemi.appsyncunified_116.0_*.deb' | wc -l | tr -d ' ')"
